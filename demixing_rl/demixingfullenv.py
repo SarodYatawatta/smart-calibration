@@ -23,7 +23,7 @@ MAX_DATA = 1e18
 MAX_AIC = 1e6
 
 EPS = 0.01  # to make 1/(x+EPS) when x->0 not explode
-NCOMP_SCALE = 0.01  # scale source degrees of freedom
+NCOMP_SCALE = 0.001  # scale source degrees of freedom
 
 
 class DemixingFullEnv(gym.Env):
@@ -32,6 +32,140 @@ class DemixingFullEnv(gym.Env):
     DemixingFullEnv: selects the directions and also for each direction, source model"""
 
     metadata = {"render.modes": ["human"]}
+
+    # possible source models (clusted id, source counts, name, ra, dec):
+    source_models = (
+        (
+            2,
+            24,
+            "CasA_Gaussian",
+            6.124365,
+            1.026384,
+        ),
+        (
+            3,
+            3500,
+            "CasA_highres",
+            6.122555,
+            1.026502,
+        ),
+        (
+            4,
+            9,
+            "CasA_lowres",
+            6.123273,
+            1.026748,
+        ),
+        (
+            5,
+            12,
+            "CygA_Gaussian",
+            5.233856,
+            0.710903,
+        ),
+        (
+            6,
+            2082,
+            "CygA_highres",
+            5.233955,
+            0.710790,
+        ),
+        (
+            7,
+            5,
+            "CygA_lowres",
+            5.233838,
+            0.710912,
+        ),
+        (
+            8,
+            697,
+            "CygA_midres",
+            5.233814,
+            0.710917,
+        ),
+        (
+            9,
+            5000,
+            "HerA_highres",
+            4.412175,
+            0.087064,
+        ),
+        (
+            10,
+            3000,
+            "HerA_lowres",
+            4.412048,
+            0.087195,
+        ),
+        (
+            11,
+            58875,
+            "HerA_new",
+            4.413080,
+            0.085669,
+        ),
+        (
+            12,
+            76,
+            "TauA_Gaussian",
+            1.459453,
+            0.384229,
+        ),
+        (
+            13,
+            8781,
+            "TauA_highres",
+            1.459570,
+            0.383962,
+        ),
+        (
+            14,
+            26,
+            "TauA_lowres",
+            1.459697,
+            0.383912,
+        ),
+        (
+            15,
+            241,
+            "VirA_Gaussian",
+            3.276048,
+            0.216260,
+        ),
+        (
+            16,
+            50000,
+            "VirA_highres",
+            3.276019,
+            0.216299,
+        ),
+        (
+            17,
+            24,
+            "VirA_lowres",
+            3.274993,
+            0.215277,
+        ),
+        (
+            18,
+            19011,
+            "VirA_midres",
+            3.276019,
+            0.216299,
+        ),
+    )
+
+    # CasA: source_models[0:3] CygA: source_models[3:7]
+    # HerA: source_models[7:10] TauA: source_models[10:13]
+    # VirA: source_models[13:17]
+    source_idx = (
+        np.arange(0, 3),
+        np.arange(3, 7),
+        np.arange(7, 10),
+        np.arange(10, 13),
+        np.arange(13, 17),
+    )
 
     # K=number of directions (target+outliers)
     # state(observation): sep,az,el(all K),log(freq),stations
@@ -45,139 +179,8 @@ class DemixingFullEnv(gym.Env):
         # for each direction, which source to select: K-1,
         # fractional noise reduction: 1
         # total space dim=(K-1)+(K-1)+ 1
-        # possible source models (clusted id, source counts, name, ra, dec):
-        self.source_models = (
-            (
-                2,
-                24,
-                "CasA_Gaussian",
-                6.124365,
-                1.026384,
-            ),
-            (
-                3,
-                3500,
-                "CasA_highres",
-                6.122555,
-                1.026502,
-            ),
-            (
-                4,
-                9,
-                "CasA_lowres",
-                6.123273,
-                1.026748,
-            ),
-            (
-                5,
-                12,
-                "CygA_Gaussian",
-                5.233856,
-                0.710903,
-            ),
-            (
-                6,
-                2082,
-                "CygA_highres",
-                5.233955,
-                0.710790,
-            ),
-            (
-                7,
-                5,
-                "CygA_lowres",
-                5.233838,
-                0.710912,
-            ),
-            (
-                8,
-                697,
-                "CygA_midres",
-                5.233814,
-                0.710917,
-            ),
-            (
-                9,
-                5000,
-                "HerA_highres",
-                4.412175,
-                0.087064,
-            ),
-            (
-                10,
-                3000,
-                "HerA_lowres",
-                4.412048,
-                0.087195,
-            ),
-            (
-                11,
-                58875,
-                "HerA_new",
-                4.413080,
-                0.085669,
-            ),
-            (
-                12,
-                76,
-                "TauA_Gaussian",
-                1.459453,
-                0.384229,
-            ),
-            (
-                13,
-                8781,
-                "TauA_highres",
-                1.459570,
-                0.383962,
-            ),
-            (
-                14,
-                26,
-                "TauA_lowres",
-                1.459697,
-                0.383912,
-            ),
-            (
-                15,
-                241,
-                "VirA_Gaussian",
-                3.276048,
-                0.216260,
-            ),
-            (
-                16,
-                50000,
-                "VirA_highres",
-                3.276019,
-                0.216299,
-            ),
-            (
-                17,
-                24,
-                "VirA_lowres",
-                3.274993,
-                0.215277,
-            ),
-            (
-                18,
-                19011,
-                "VirA_midres",
-                3.276019,
-                0.216299,
-            ),
-        )
-        # CasA: source_models[0:3] CygA: source_models[3:7]
-        # HerA: source_models[7:10] TauA: source_models[10:13]
-        # VirA: source_models[13:17]
-        self.source_idx = (
-            np.arange(0, 3),
-            np.arange(3, 7),
-            np.arange(7, 10),
-            np.arange(10, 13),
-            np.arange(13, 17),
-        )
         self.K = K
+        assert self.K == 6
         self.Npix = Npix
         # actions: 0,1,..,K-1 : action ((K-1)+(K-1)+1)x1 each in [-1,1]
         self.action_space = spaces.Box(
@@ -505,7 +508,7 @@ class DemixingFullEnv(gym.Env):
 
         # now we have the directions to select,
         # need to try out possible source models
-        assert self.K - 1 == len(self.source_idx)
+        assert self.K - 1 == len(source_idx)
         # append remaining hint K-1 values for source model, 1 value for expected noise reduction (%)
         hint_full = np.zeros(2 * (self.K - 1) + 1)
         source_model = np.zeros(self.K - 1)
@@ -519,12 +522,12 @@ class DemixingFullEnv(gym.Env):
         for ci in range((self.K - 1)):
             # if this source is selected
             if hint[ci] > 0.0:
-                residual_vals = np.zeros(len(self.source_idx[ci]))
-                source_components = np.zeros(len(self.source_idx[ci]))
-                max_id = len(self.source_idx[ci])
+                residual_vals = np.zeros(len(source_idx[ci]))
+                source_components = np.zeros(len(source_idx[ci]))
+                max_id = len(source_idx[ci])
                 cj = 0
-                for si in self.source_idx[ci]:
-                    source_components[cj] = self.source_models[si][1]
+                for si in source_idx[ci]:
+                    source_components[cj] = source_models[si][1]
                     # create cluster file with only target and this cluster
                     clus_id = list()
                     clus_id.append(self.K - 1)
@@ -538,7 +541,7 @@ class DemixingFullEnv(gym.Env):
                     # append this cluster to self.out_admm_rho
                     with open(self.out_admm_rho, "a") as ff:
                         ff.write("#\n")
-                        ff.write(str(self.source_models[si][0]) + " 1 1.0 1.0")
+                        ff.write(str(source_models[si][0]) + " 1 1.0 1.0")
                         ff.write("\n")
                     # run calibration
                     sb.run(
@@ -566,7 +569,7 @@ class DemixingFullEnv(gym.Env):
                 print(
                     f"{ci} selecting {np.argmin(selection_criterion)} out of {max_id}"
                 )
-                hint_full[self.K - 1 + ci] = self.source_to_hint(
+                hint_full[self.K - 1 + ci] = source_to_hint(
                     np.argmin(selection_criterion), max_id
                 )
             else:
@@ -576,14 +579,16 @@ class DemixingFullEnv(gym.Env):
         hint_full[-1] = min(1.0, self.evaluate_full_hint(hint_full) / self.std_data)
         return hint_full
 
-    def hint_to_source(self, hint, max_id):
+    @staticmethod
+    def hint_to_source(hint, max_id):
         """
         convert hint in [-1,1] to a valid source id in 0...max_id-1
         """
         source_id = min(max_id - 1, int((hint / 2.0 + 0.5) * max_id))
         return source_id
 
-    def source_to_hint(self, source_id, max_id):
+    @staticmethod
+    def source_to_hint(source_id, max_id):
         """
         convert source in [0,max_id-1] to hint in [-1,1]
         """
@@ -606,16 +611,14 @@ class DemixingFullEnv(gym.Env):
         for ci in range((self.K - 1)):
             if hint[ci] > 0.0:
                 # find how many possible source models for this cluster
-                max_id = len(self.source_idx[ci])
+                max_id = len(source_idx[ci])
                 # get back from [-1,1] to real id in 0:max_id
-                source_id = self.hint_to_source(hint[self.K - 1 + ci], max_id)
+                source_id = hint_to_source(hint[self.K - 1 + ci], max_id)
 
-                cluster_id0 = self.source_idx[ci][
-                    source_id
-                ]  # ordinal (row) in cluster file
-                cluster_id = self.source_models[cluster_id0][0]  # actual cluster
+                cluster_id0 = source_idx[ci][source_id]  # ordinal (row) in cluster file
+                cluster_id = source_models[cluster_id0][0]  # actual cluster
                 print(
-                    f"Including {ci} source model {source_id} row {cluster_id0} cluster {cluster_id} {self.source_models[cluster_id0][2]}"
+                    f"Including {ci} source model {source_id} row {cluster_id0} cluster {cluster_id} {source_models[cluster_id0][2]}"
                 )
                 # append this cluster to self.cluster file
                 with open(self.cluster, "a") as ff:
@@ -645,6 +648,28 @@ class DemixingFullEnv(gym.Env):
         residual_std = self.get_noise_(col="MODEL_DATA")
 
         return residual_std
+
+    @staticmethod
+    def print_action(action, K=6):
+        """
+        summarize action as output text
+        """
+        for ci in range((K - 1)):
+            if action[ci] > 0.0:
+                # find how many possible source models for this cluster
+                max_id = len(DemixingFullEnv.source_idx[ci])
+                # get back from [-1,1] to real id in 0:max_id
+                source_id = DemixingFullEnv.hint_to_source(action[K - 1 + ci], max_id)
+
+                cluster_id0 = DemixingFullEnv.source_idx[ci][
+                    source_id
+                ]  # ordinal (row) in cluster file
+                cluster_id = DemixingFullEnv.source_models[cluster_id0][
+                    0
+                ]  # actual cluster
+                print(
+                    f"Including {ci} source model {source_id} row {cluster_id0} cluster {cluster_id} {DemixingFullEnv.source_models[cluster_id0][2]}"
+                )
 
     def calculate_reward_(self, Kselected):
         # reward ~ 1/(noise (variance) reduction) /(clusters calibrated)
