@@ -25,6 +25,10 @@ MAX_AIC = 1e6
 EPS = 0.01  # to make 1/(x+EPS) when x->0 not explode
 NCOMP_SCALE = 0.001  # scale source degrees of freedom
 
+# hard constraints
+# below SEP_MIN, select high res model
+SEP_MIN = 15
+
 
 class DemixingFullEnv(gym.Env):
     """Custom Environment that follows gym interface
@@ -508,10 +512,9 @@ class DemixingFullEnv(gym.Env):
 
         # now we have the directions to select,
         # need to try out possible source models
-        assert self.K - 1 == len(source_idx)
+        assert self.K - 1 == len(DemixingFullEnv.source_idx)
         # append remaining hint K-1 values for source model, 1 value for expected noise reduction (%)
         hint_full = np.zeros(2 * (self.K - 1) + 1)
-        source_model = np.zeros(self.K - 1)
         # if all(hint) <0, move up largest negative (closest to zero) to positive
         if np.max(hint) < 0:
             hint += np.abs(np.max(hint)) + EPS
@@ -522,12 +525,12 @@ class DemixingFullEnv(gym.Env):
         for ci in range((self.K - 1)):
             # if this source is selected
             if hint[ci] > 0.0:
-                residual_vals = np.zeros(len(source_idx[ci]))
-                source_components = np.zeros(len(source_idx[ci]))
-                max_id = len(source_idx[ci])
+                residual_vals = np.zeros(len(DemixingFullEnv.source_idx[ci]))
+                source_components = np.zeros(len(DemixingFullEnv.source_idx[ci]))
+                max_id = len(DemixingFullEnv.source_idx[ci])
                 cj = 0
-                for si in source_idx[ci]:
-                    source_components[cj] = source_models[si][1]
+                for si in DemixingFullEnv.source_idx[ci]:
+                    source_components[cj] = DemixingFullEnv.source_models[si][1]
                     # create cluster file with only target and this cluster
                     clus_id = list()
                     clus_id.append(self.K - 1)
@@ -541,7 +544,9 @@ class DemixingFullEnv(gym.Env):
                     # append this cluster to self.out_admm_rho
                     with open(self.out_admm_rho, "a") as ff:
                         ff.write("#\n")
-                        ff.write(str(source_models[si][0]) + " 1 1.0 1.0")
+                        ff.write(
+                            str(DemixingFullEnv.source_models[si][0]) + " 1 1.0 1.0"
+                        )
                         ff.write("\n")
                     # run calibration
                     sb.run(
@@ -566,12 +571,22 @@ class DemixingFullEnv(gym.Env):
                     residual_vals / (self.std_data + EPS)
                 ) ** 2 + NCOMP_SCALE * np.log(source_components)
                 # map choice 0,1,2,.., max_cluster-1 -> [-1,1]
-                print(
-                    f"{ci} selecting {np.argmin(selection_criterion)} out of {max_id}"
-                )
-                hint_full[self.K - 1 + ci] = source_to_hint(
-                    np.argmin(selection_criterion), max_id
-                )
+                # for sources with separation < SEP_MIN deg, select the model
+                # with the highest resolution = highest components
+                if self.separation[ci] > SEP_MIN:
+                    print(
+                        f"{ci} selecting {np.argmin(selection_criterion)} out of {max_id}"
+                    )
+                    hint_full[self.K - 1 + ci] = DemixingFullEnv.source_to_hint(
+                        np.argmin(selection_criterion), max_id
+                    )
+                else:
+                    print(
+                        f"{ci} selecting {np.argmax(source_components)} out of {max_id}"
+                    )
+                    hint_full[self.K - 1 + ci] = DemixingFullEnv.source_to_hint(
+                        np.argmax(source_components), max_id
+                    )
             else:
                 print(f"{ci} not selected (using source model with lowest components)")
                 hint_full[self.K - 1 + ci] = 0
@@ -611,14 +626,20 @@ class DemixingFullEnv(gym.Env):
         for ci in range((self.K - 1)):
             if hint[ci] > 0.0:
                 # find how many possible source models for this cluster
-                max_id = len(source_idx[ci])
+                max_id = len(DemixingFullEnv.source_idx[ci])
                 # get back from [-1,1] to real id in 0:max_id
-                source_id = hint_to_source(hint[self.K - 1 + ci], max_id)
+                source_id = DemixingFullEnv.hint_to_source(
+                    hint[self.K - 1 + ci], max_id
+                )
 
-                cluster_id0 = source_idx[ci][source_id]  # ordinal (row) in cluster file
-                cluster_id = source_models[cluster_id0][0]  # actual cluster
+                cluster_id0 = DemixingFullEnv.source_idx[ci][
+                    source_id
+                ]  # ordinal (row) in cluster file
+                cluster_id = DemixingFullEnv.source_models[cluster_id0][
+                    0
+                ]  # actual cluster
                 print(
-                    f"Including {ci} source model {source_id} row {cluster_id0} cluster {cluster_id} {source_models[cluster_id0][2]}"
+                    f"Including {ci} source model {source_id} row {cluster_id0} cluster {cluster_id} {DemixingFullEnv.source_models[cluster_id0][2]}"
                 )
                 # append this cluster to self.cluster file
                 with open(self.cluster, "a") as ff:
