@@ -912,7 +912,7 @@ def simulate_data(Nf=3,Tdelta=10,do_images=False):
     # K: directions for demixing + target
     K=6 # total must match = (A-team clusters + 1)
     # scale simulated data to have average norm
-    AVG_NORM=100
+    AVG_NORM=10000
     do_images=do_images
     do_solutions=True
     # HBA or LBA ?
@@ -1251,10 +1251,12 @@ def simulate_data(Nf=3,Tdelta=10,do_images=False):
       if do_images:
         sb.run(excon+' -m '+MS+' -p 30 -x 2 -c DATA -d 13000 > /dev/null',shell=True)
 
-    # scale data to have norm ~ AVG_NORM
-    for ci in range(Nf):
-      MS='L_SB'+str(ci)+'.MS'
-      scale_data(MS,(1/(np.mean(scalefac)+1e-6))*AVG_NORM)
+    # scale data to have max norm ~ AVG_NORM
+    mean_norm=np.mean(scalefac)
+    if mean_norm > AVG_NORM:
+      for ci in range(Nf):
+        MS='L_SB'+str(ci)+'.MS'
+        scale_data(MS,(1/mean_norm)*AVG_NORM)
 
     # create average images
     if do_images:

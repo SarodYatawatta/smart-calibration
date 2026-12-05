@@ -515,9 +515,9 @@ class DemixingFullEnv(gym.Env):
         assert self.K - 1 == len(DemixingFullEnv.source_idx)
         # append remaining hint K-1 values for source model, 1 value for expected noise reduction (%)
         hint_full = np.zeros(2 * (self.K - 1) + 1)
-        # if all(hint) <0, move up largest negative (closest to zero) to positive
+        # if all(hint) <0, select closest source
         if np.max(hint) < 0:
-            hint += np.abs(np.max(hint)) + EPS
+            hint[np.argmin(self.separation[:self.K-1])]=0.1
 
         # first K-1 in [-1,1]
         hint_full[0 : self.K - 1] = hint
@@ -591,7 +591,7 @@ class DemixingFullEnv(gym.Env):
                 print(f"{ci} not selected (using source model with lowest components)")
                 hint_full[self.K - 1 + ci] = 0
         # expected noise reduction (ratio)
-        hint_full[-1] = min(1.0, self.evaluate_full_hint(hint_full) / self.std_data)
+        hint_full[-1] = self.evaluate_full_hint(hint_full) / self.std_data
         return hint_full
 
     @staticmethod
@@ -614,8 +614,8 @@ class DemixingFullEnv(gym.Env):
 
     def evaluate_full_hint(self, hint):
         """
-        hint:0...K-1, > 0.5 means source is selected
-        hint:K..2*K-1, source model index in [-0.5,0.5] to use for selected sources
+        hint:0...K-1, > 0.0 means source is selected
+        hint:K..2*K-1, source model index in [-1,1] to use for selected sources
 
         hint in [-1,1], except hint[-1] which is being output
         """
