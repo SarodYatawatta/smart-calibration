@@ -490,7 +490,7 @@ class DemixingFullEnv(gym.Env):
                 std_residual = self.get_noise_(col="MODEL_DATA")
                 if np.isfinite(std_residual) and (std_residual <= self.std_data):
                     AIC[index] = (
-                        self.N * std_residual / self.std_data
+                        self.N * std_residual / (self.std_data + 1e-6)
                     ) ** 2 + Kselected * self.N
                 else:
                     AIC[index] = MAX_AIC
