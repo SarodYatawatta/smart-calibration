@@ -104,6 +104,21 @@ def find_valid_target(sky_model_gen_strat=0):
 
     return ra0,dec0,t0
 
+def get_norm(msname):
+  # get norm of DATA column
+  tt=ctab.table(msname,readonly=True)
+  c=tt.getcol('DATA')
+  data_norm=np.linalg.norm(c)
+  tt.close()
+  return data_norm
+
+def scale_data(msname,scalefac):
+  # scale DATA column with given scale factor
+  tt=ctab.table(msname,readonly=False)
+  c=tt.getcol('DATA')
+  tt.putcol('DATA',c*scalefac)
+  tt.close()
+
 # Simulate a LOFAR observation, and generate training data
 # K: directions for demixing + target
 # input: K values of
@@ -896,6 +911,8 @@ def add_column(msname,colname):
 def simulate_data(Nf=3,Tdelta=10,do_images=False):
     # K: directions for demixing + target
     K=6 # total must match = (A-team clusters + 1)
+    # scale simulated data to have average norm
+    AVG_NORM=100
     do_images=do_images
     do_solutions=True
     # HBA or LBA ?
@@ -1219,6 +1236,7 @@ def simulate_data(Nf=3,Tdelta=10,do_images=False):
     #########################################################################
     # signal to noise ratio: in the range 0.05 to 0.5
     SNR=np.random.rand()*(0.5-0.05)+0.05
+    scalefac=np.zeros(Nf)
     # simulation
     for ci in range(Nf):
       MS='L_SB'+str(ci)+'.MS'
@@ -1227,8 +1245,16 @@ def simulate_data(Nf=3,Tdelta=10,do_images=False):
       else:
         sb.run(sagecal+' -d '+MS+' -s sky0.txt -c cluster0.txt -t '+str(Tdelta)+' -O DATA -a 1 -B 2 -E 1 > simulation.out',shell=True)
       sb.run('python addnoise.py '+MS+' '+str(SNR),shell=True)
+      # get DATA column scale
+      scalefac[ci]=get_norm(MS)
+      
       if do_images:
         sb.run(excon+' -m '+MS+' -p 30 -x 2 -c DATA -d 13000 > /dev/null',shell=True)
+
+    # scale data to have norm ~ AVG_NORM
+    for ci in range(Nf):
+      MS='L_SB'+str(ci)+'.MS'
+      scale_data(MS,(1/(np.mean(scalefac)+1e-6))*AVG_NORM)
 
     # create average images
     if do_images:

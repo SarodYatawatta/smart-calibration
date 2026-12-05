@@ -599,7 +599,8 @@ class DemixingFullEnv(gym.Env):
         """
         convert hint in [-1,1] to a valid source id in 0...max_id-1
         """
-        source_id = min(max_id - 1, int((hint / 2.0 + 0.5) * max_id))
+        centers=np.arange(-1,1,2.0/max_id)+1.0/max_id
+        source_id=np.argmin(np.abs(centers-hint))
         return source_id
 
     @staticmethod
@@ -607,7 +608,8 @@ class DemixingFullEnv(gym.Env):
         """
         convert source in [0,max_id-1] to hint in [-1,1]
         """
-        hint = (source_id / max_id - 0.5) * 2.0
+        centers=np.arange(-1,1,2.0/max_id)+1.0/max_id
+        hint = centers[source_id]
         return hint
 
     def evaluate_full_hint(self, hint):
@@ -728,6 +730,11 @@ class DemixingFullEnv(gym.Env):
                 pass
 
 
+#hint=0.0
+#max_id=3
+#print(DemixingFullEnv.hint_to_source(hint, max_id))
+#print(DemixingFullEnv.source_to_hint(DemixingFullEnv.hint_to_source(hint, max_id),max_id))
+#print(DemixingFullEnv.hint_to_source(DemixingFullEnv.source_to_hint(DemixingFullEnv.hint_to_source(hint, max_id),max_id),max_id))
 #dem=DemixingFullEnv(K=6,Nf=3,Npix=1024,Tdelta=10)
 #obs,_=dem.reset()
 #hint=dem.get_hint()
